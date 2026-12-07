@@ -153,6 +153,11 @@ def probe_node(node):
     if not isinstance(card, dict):
         card = {}
     card_ok = bool(card) and not card.get("error")
+    # Carte figée (_stale : backend SSH mort, dernier relevé d'il y a des heures) : llm_status
+    # et llm_slots_total mentent (un PC éteint gardait « active » + 1 slot → « libre »).
+    # Seul le /slots en direct peut alors déclarer la machine en ligne.
+    if card_ok and card.get("_stale") is True:
+        card_ok = False
 
     if node["id"] == "224":
         # .224 = dual-boot : un seul serveur à la fois (Strata Windows / llama.cpp Pop OS).

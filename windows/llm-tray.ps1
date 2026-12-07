@@ -95,9 +95,11 @@ $Script:LevelText = @{
     'off'     = 'arrêté ou hors ligne'
 }
 
-# id interne -> id du nœud dans GET /api/llm-occupancy du dashboard (skillorp n'y est pas :
-# il retombe sur le sondage direct, comportement historique).
-$Script:OccIds = @{ '224' = 'gabriel'; 'marie' = 'marie'; 'louis' = 'louis' }
+# id interne -> id du nœud dans GET /api/llm-occupancy du dashboard.
+# ⚠️ SkillORP s'y appelle « boncoin » (ancien nom de carte) : sans ce mapping, S retombait sur
+# la carte /api/pc-boncoin, qui garde un dernier relevé « active » des heures après l'extinction
+# du PC (backend SSH mort) → pastille verte alors que la machine est éteinte (constaté 07/12/2026).
+$Script:OccIds = @{ '224' = 'gabriel'; 'marie' = 'marie'; 'louis' = 'louis'; 'skillorp' = 'boncoin' }
 
 # ---------------------------------------------------------------- journal
 # Un probe qui lève une exception (parse, DNS, timeout) tuait la boucle SANS AUCUNE TRACE :
@@ -193,6 +195,18 @@ function Get-Json {
 }
 
 # ---------------------------------------------------------------- sondage d'une machine
+# Une carte dashboard « figée » (_stale : son backend SSH ne répond plus et sert un dernier
+# relevé d'il y a des heures) ne doit JAMAIS décrire un PC éteint en « libre » : le PC de
+# SkillORP éteint gardait llm_status=active + 1 slot → pastille S verte (constaté 07/12/2026).
+# Seule une carte fraîche, ou le sondage /slots en direct, peut déclarer une machine en ligne.
+function Test-CardTrustworthy {
+    param($Card)
+    if (-not $Card) { return $false }
+    if ($Card.PSObject.Properties.Name -contains 'error' -and $Card.error) { return $false }
+    if ($Card._stale -eq $true) { return $false }
+    return $true
+}
+
 function Get-NodeState {
     param([pscustomobject]$Node, $OccNode = $null)
 
@@ -233,9 +247,9 @@ function Get-NodeState {
     # 2) Repli (endpoint injoignable) : sondage direct, comportement historique.
     $card = $null
     if ($Node.Card) { $card = Get-Json -Path ('/api/pc-' + $Node.Card) }
-    $cardOk = $false
-    if ($card) {
-        $cardOk = -not ($card.PSObject.Properties.Name -contains 'error' -and $card.error)
+    $cardOk = Test-CardTrustworthy $card
+    if (-not $cardOk -and $card -and $card._stale -eq $true) {
+        Write-TrayLog ('carte figée ignorée : ' + $Node.Id + ' (dernier relevé il y a ' + $card._age_s + ' s)')
     }
 
     $port = $null

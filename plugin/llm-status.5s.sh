@@ -71,9 +71,11 @@ DEFAULT_NODES = [
 
 _working = {}  # mémorise la cible qui répond (évite les timeouts à répétition)
 
-# id du nœud (config plugin) -> id du nœud dans /api/llm-occupancy (SkillORP absent du contrat :
-# il retombe sur le sondage direct, comportement historique).
-OCC_IDS = {"224": "gabriel", "marie": "marie", "louis": "louis"}
+# id du nœud (config plugin) -> id du nœud dans /api/llm-occupancy.
+# ⚠️ SkillORP s'y appelle « boncoin » (ancien nom de carte) : sans ce mapping, S retombait sur
+# la carte /api/pc-boncoin, qui garde un dernier relevé « active » des heures après l'extinction
+# du PC (backend SSH mort) → pastille verte alors que la machine est éteinte (constaté 07/12/2026).
+OCC_IDS = {"224": "gabriel", "marie": "marie", "louis": "louis", "skillorp": "boncoin"}
 
 
 def _fetch(url, host=None, timeout=TIMEOUT):
@@ -185,6 +187,11 @@ def probe_node(node, occ_node=None):
     # 2) Repli : endpoint injoignable -> sondage direct, comportement historique.
     card = get_json("/api/pc-" + str(node["card"])) if node.get("card") else None
     card_ok = bool(card) and not card.get("error")
+    # Carte figée (_stale : backend SSH mort, dernier relevé d'il y a des heures) : llm_status
+    # et llm_slots_total mentent (un PC éteint gardait « active » + 1 slot → « libre »).
+    # Seul le /slots en direct peut alors déclarer la machine en ligne.
+    if card_ok and card.get("_stale") is True:
+        card_ok = False
 
     if node["id"] == "224":
         # .224 = dual-boot : Strata sous Windows, llama.cpp sous Pop OS (jamais les deux).

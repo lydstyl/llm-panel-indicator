@@ -153,6 +153,18 @@ Test-Case 'le repli IP + en-tete Host sert le dashboard (cas DNS .lan casse)' {
     $Script:DashTargets = $saved
     return ($null -ne $r)
 }
+Test-Case 'carte dashboard figee (_stale) ignoree : un PC eteint n''est jamais « libre »' {
+    # Regression 07/12/2026 : carte /api/pc-boncoin figee (llm_status=active, 1 slot, dernier
+    # releve il y a 41 h) -> pastille S verte alors que le PC SkillORP est eteint.
+    $fresh  = [pscustomobject]@{ llm_status = 'active'; llm_slots_total = 1 }
+    $stale  = [pscustomobject]@{ llm_status = 'active'; llm_slots_total = 1; _stale = $true; _age_s = 148092 }
+    $errored = [pscustomobject]@{ error = 'ssh timeout' }
+    if (-not (Test-CardTrustworthy $fresh))   { return $false }
+    if (Test-CardTrustworthy $stale)          { return $false }
+    if (Test-CardTrustworthy $errored)        { return $false }
+    if (Test-CardTrustworthy $null)           { return $false }
+    return $true
+}
 
 Write-Host ""
 if ($Script:Failures -eq 0) { Write-Host ("RESULTAT : " + $Script:Checks + "/" + $Script:Checks + " controles OK"); exit 0 }
