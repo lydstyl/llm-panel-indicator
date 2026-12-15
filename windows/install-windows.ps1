@@ -6,8 +6,8 @@
         irm https://raw.githubusercontent.com/lydstyl/llm-panel-indicator/main/windows/install-windows.ps1 | iex
 
     (ou, si le dépôt vient d'être modifié — le CDN de raw.githubusercontent peut servir une
-     version en cache — passer par l'API :
-        irm "https://api.github.com/repos/lydstyl/llm-panel-indicator/contents/windows/install-windows.ps1?ref=main" | iex )
+     version en cache — passer par l'API GitHub, champ content en base64 :
+        $c = (irm "https://api.github.com/repos/lydstyl/llm-panel-indicator/contents/windows/install-windows.ps1?ref=main").content; iex ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($c)).TrimStart([char]0xFEFF)) )
 
     Ce que ça fait :
       1. télécharge llm-tray.ps1 et llm-tray.vbs dans %USERPROFILE%\llm-tray ;

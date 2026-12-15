@@ -71,12 +71,18 @@ sha256sum ~/.config/cbar/plugins/llm-status.5s.sh   # doit coller avec le fichie
 ### Windows (zone de notification)
 
 ```powershell
-$s = irm "https://api.github.com/repos/lydstyl/llm-panel-indicator/contents/windows/install-windows.ps1?ref=main"; iex ($s.TrimStart([char]0xFEFF))
+$c = (irm "https://api.github.com/repos/lydstyl/llm-panel-indicator/contents/windows/install-windows.ps1?ref=main").content; iex ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($c)).TrimStart([char]0xFEFF))
 ```
 
 Même commande qu'à l'installation, sans droits admin : elle met à jour `%USERPROFILE%\llm-tray\`
-et remplace l'indicateur en cours (pas de doublon d'icône). Le `TrimStart([char]0xFEFF)` gère le
-BOM (voir la note de la section Windows).
+et remplace l'indicateur en cours (pas de doublon d'icône).
+
+> ⚠️ Pourquoi `.content` + `FromBase64String` : `irm` (Invoke-RestMethod) **parse l'enveloppe JSON**
+> de l'API GitHub et renvoie un objet PowerShell, pas une chaîne → `$s.TrimStart(...)` échoue
+> (« PSCustomObject ne contient pas de méthode TrimStart », constaté sur PowerShell 5.1, 12/2026).
+> Il faut donc prendre le champ `content` (le fichier en base64), le décoder en UTF-8 — et c'est
+> après ce décodage que le **BOM UTF-8** (`\uFEFF`) apparaît dans la chaîne : `iex` échouerait sur
+> un « Unexpected token » à la première ligne s'il n'était pas retiré par `TrimStart([char]0xFEFF)`.
 
 ### Android (Termux)
 
@@ -153,12 +159,16 @@ applet COSMIC est une **icône de zone de notification**, à épingler pour qu'e
 permanence.
 
 ```powershell
-$s = irm "https://api.github.com/repos/lydstyl/llm-panel-indicator/contents/windows/install-windows.ps1?ref=main"; iex ($s.TrimStart([char]0xFEFF))
+$c = (irm "https://api.github.com/repos/lydstyl/llm-panel-indicator/contents/windows/install-windows.ps1?ref=main").content; iex ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($c)).TrimStart([char]0xFEFF))
 ```
 
-> ⚠️ Le `TrimStart([char]0xFEFF)` n'est pas décoratif : le `.ps1` commence par un **BOM UTF-8** et
-> `irm` le conserve dans la chaîne → `iex` (comme `[scriptblock]::Create`) échoue sur un
-> « Unexpected token » à la première ligne. Constaté sur Windows 11 / PowerShell 5.1 (10/2026).
+> ⚠️ Deux pièges enchaînés, tous deux constatés sur Windows 11 / PowerShell 5.1 (10-12/2026) :
+> 1. `irm` parse l'enveloppe JSON de l'API GitHub → objet PowerShell, pas une chaîne : prendre le
+>    champ `content` (base64) et le décoder (`FromBase64String` + UTF-8), sinon « PSCustomObject ne
+>    contient pas de méthode TrimStart ».
+> 2. Une fois décodé, le `.ps1` commence par un **BOM UTF-8** (`\uFEFF`) que `iex` (comme
+>    `[scriptblock]::Create`) rejette → « Unexpected token » à la première ligne si `TrimStart`
+>    ne le retire pas.
 
 L'API GitHub est préférée à `raw.githubusercontent` quand le dépôt vient d'être modifié (le CDN de
 `raw` peut servir une version en cache pendant plusieurs minutes).
