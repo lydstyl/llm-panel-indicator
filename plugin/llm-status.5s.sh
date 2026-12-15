@@ -129,8 +129,11 @@ def port_from_cmd(cmd):
 
 
 def decode_cmd(card):
-    """llm_cmd est exposé en clair, parfois en base64 selon le backend."""
-    for key in ("llm_cmd", "llm_cmd_b64"):
+    """Commande du serveur LLM, en clair ou en base64 selon le backend.
+
+    `llm_cmd` peut valoir « — » (collecteur qui ne le remplit pas) : la commande réelle est
+    alors dans `llm_process_cmd` (ex. carte Marie : ninfer-serve ... --port 8080)."""
+    for key in ("llm_cmd", "llm_cmd_b64", "llm_process_cmd"):
         raw = card.get(key)
         if not raw or raw == "—":
             continue

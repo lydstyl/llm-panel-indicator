@@ -124,6 +124,16 @@ def port_from_cmd(cmd):
     return int(m.group(1)) if m else None
 
 
+def cmd_text(card):
+    """Commande du serveur d'une carte : `llm_cmd` peut valoir « — » (collecteur qui ne le
+    remplit pas, ex. carte Marie en NInfer) → repli sur `llm_process_cmd` (commande réelle)."""
+    for key in ("llm_cmd", "llm_process_cmd"):
+        raw = card.get(key)
+        if raw and raw != "—":
+            return raw
+    return None
+
+
 def short_model(name):
     if not name:
         return "?"
@@ -169,7 +179,7 @@ def probe_node(node):
             res["port"] = info.get("port") or DEFAULT_PORT
         elif card_ok and card.get("llm_status") == "active":
             res["model"] = card.get("llm_model") or ""
-            res["port"] = port_from_cmd(card.get("llm_cmd"))
+            res["port"] = port_from_cmd(cmd_text(card))
         else:
             res["state"] = "offline" if (info is None and not card_ok) else "stopped"
             return res
@@ -177,7 +187,7 @@ def probe_node(node):
         if card.get("llm_status") != "active":
             return res
         res["model"] = card.get("llm_model") or ""
-        res["port"] = port_from_cmd(card.get("llm_cmd"))
+        res["port"] = port_from_cmd(cmd_text(card))
         total = card.get("llm_slots_total") or ""
         if str(total).isdigit():
             res["slots"] = int(total)   # repli si /slots est injoignable

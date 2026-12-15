@@ -194,6 +194,17 @@ function Get-Json {
     return $null
 }
 
+# Commande du serveur LLM d'une carte : `llm_cmd` peut valoir « — » (collecteur qui ne le
+# remplit pas, ex. carte Marie en NInfer) → repli sur `llm_process_cmd` (commande réelle).
+function Get-CardCmdText {
+    param($Card)
+    if ($Card -and $Card.llm_cmd -and ([string]$Card.llm_cmd -ne '—')) { return [string]$Card.llm_cmd }
+    if ($Card -and $Card.PSObject.Properties.Name -contains 'llm_process_cmd' -and $Card.llm_process_cmd) {
+        return [string]$Card.llm_process_cmd
+    }
+    return ''
+}
+
 # ---------------------------------------------------------------- sondage d'une machine
 # Une carte dashboard « figée » (_stale : son backend SSH ne répond plus et sert un dernier
 # relevé d'il y a des heures) ne doit JAMAIS décrire un PC éteint en « libre » : le PC de
@@ -261,14 +272,16 @@ function Get-NodeState {
             if ($info.port) { $port = [int]$info.port }
         } elseif ($cardOk -and $card.llm_status -eq 'active') {
             $state.Model = [string]$card.llm_model
-            if ($card.llm_cmd -match '--(?:listen-)?port\s+(\d+)') { $port = [int]$Matches[1] }
+            $cmdText = Get-CardCmdText $card
+            if ($cmdText -match '--(?:listen-)?port\s+(\d+)') { $port = [int]$Matches[1] }
         } elseif ($cardOk) {
             return $state        # serveur arrêté, machine joignable
         }
     } elseif ($cardOk) {
         if ($card.llm_status -ne 'active') { return $state }
         $state.Model = [string]$card.llm_model
-        if ($card.llm_cmd -match '--(?:listen-)?port\s+(\d+)') { $port = [int]$Matches[1] }
+        $cmdText = Get-CardCmdText $card
+        if ($cmdText -match '--(?:listen-)?port\s+(\d+)') { $port = [int]$Matches[1] }
         if ($card.PSObject.Properties.Name -contains 'llm_slots_total') {
             $total = 0
             if ([int]::TryParse([string]$card.llm_slots_total, [ref]$total) -and $total -gt 0) {

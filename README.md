@@ -41,10 +41,15 @@ Sur une machine où l'applet ne serait pas déclaré automatiquement : clic droi
 
 Option `--no-panel` pour ne pas toucher à la configuration du panneau.
 
-## Mise à jour (un PC Pop!_OS / COSMIC)
+## Mise à jour (Linux, Windows, Android)
 
-L'installeur est **idempotent** : le relancer met à jour le plugin et vérifie cbar + déclaration
-du panneau — il n'y a pas de mode « update » séparé, c'est la même commande.
+Les installeurs sont **idempotents** : les relancer met à jour les fichiers et remplace l'indicateur
+qui tourne — il n'y a pas de mode « update » séparé, c'est la même commande. Et comme rien n'est
+codé en dur (nœuds, modèle, slots détectés à l'exécution), un changement de LM ou de nombre de
+slots sur un PC ne demande **aucune** mise à jour : seulement si la *forme* des données du
+dashboard change (nouveaux champs, nouveaux PC à surveiller).
+
+### Linux (un PC Pop!_OS / COSMIC)
 
 ```bash
 curl -fsSL -H "Accept: application/vnd.github.raw" \
@@ -62,6 +67,26 @@ Vérification après :
 sha256sum ~/.config/cbar/plugins/llm-status.5s.sh   # doit coller avec le fichier distant
 ~/.config/cbar/plugins/llm-status.5s.sh             # la 1re ligne est ce que voit le panneau
 ```
+
+### Windows (zone de notification)
+
+```powershell
+$s = irm "https://api.github.com/repos/lydstyl/llm-panel-indicator/contents/windows/install-windows.ps1?ref=main"; iex ($s.TrimStart([char]0xFEFF))
+```
+
+Même commande qu'à l'installation, sans droits admin : elle met à jour `%USERPROFILE%\llm-tray\`
+et remplace l'indicateur en cours (pas de doublon d'icône). Le `TrimStart([char]0xFEFF)` gère le
+BOM (voir la note de la section Windows).
+
+### Android (Termux)
+
+Relancer l'installeur du dépôt Termux (idempotent) :
+
+```bash
+bash ~/termux/install-termux.sh
+```
+
+Détail dans [`android/README.md`](android/README.md).
 
 ## Comment ça marche
 
