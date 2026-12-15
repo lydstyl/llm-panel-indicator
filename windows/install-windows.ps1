@@ -1,13 +1,12 @@
 ﻿<#
     install-windows.ps1 — installe l'indicateur LLM dans la zone de notification Windows.
 
-    Exécution (PowerShell, aucun droit administrateur requis) :
+    Exécution (PowerShell, aucun droit administrateur requis) — API GitHub (le CDN de
+    raw.githubusercontent peut servir une version en cache après un push) :
 
-        irm https://raw.githubusercontent.com/lydstyl/llm-panel-indicator/main/windows/install-windows.ps1 | iex
-
-    (ou, si le dépôt vient d'être modifié — le CDN de raw.githubusercontent peut servir une
-     version en cache — passer par l'API GitHub, champ content en base64 :
-        $c = (irm "https://api.github.com/repos/lydstyl/llm-panel-indicator/contents/windows/install-windows.ps1?ref=main").content; iex ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($c)).TrimStart([char]0xFEFF)) )
+        $c = (irm "https://api.github.com/repos/lydstyl/llm-panel-indicator/contents/windows/install-windows.ps1?ref=main" -ErrorAction Stop -TimeoutSec 20).content
+        if (-not $c) { throw "API GitHub : champ content vide — installation/mise à jour NON appliquée" }
+        iex ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($c)).TrimStart([char]0xFEFF))
 
     Ce que ça fait :
       1. télécharge llm-tray.ps1 et llm-tray.vbs dans %USERPROFILE%\llm-tray ;

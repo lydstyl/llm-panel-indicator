@@ -71,18 +71,24 @@ sha256sum ~/.config/cbar/plugins/llm-status.5s.sh   # doit coller avec le fichie
 ### Windows (zone de notification)
 
 ```powershell
-$c = (irm "https://api.github.com/repos/lydstyl/llm-panel-indicator/contents/windows/install-windows.ps1?ref=main").content; iex ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($c)).TrimStart([char]0xFEFF))
+$c = (irm "https://api.github.com/repos/lydstyl/llm-panel-indicator/contents/windows/install-windows.ps1?ref=main" -ErrorAction Stop -TimeoutSec 20).content
+if (-not $c) { throw "API GitHub : champ content vide — mise à jour NON appliquée" }
+iex ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($c)).TrimStart([char]0xFEFF))
 ```
 
 Même commande qu'à l'installation, sans droits admin : elle met à jour `%USERPROFILE%\llm-tray\`
-et remplace l'indicateur en cours (pas de doublon d'icône).
+et remplace l'indicateur en cours (pas de doublon d'icône). En cas de panne réseau ou d'API
+injoignable, la commande **échoue bruyamment** (`-ErrorAction Stop` + garde `if (-not $c)`) :
+elle ne laisse jamais croire la mise à jour appliquée alors qu'elle ne l'a pas été.
 
-> ⚠️ Pourquoi `.content` + `FromBase64String` : `irm` (Invoke-RestMethod) **parse l'enveloppe JSON**
-> de l'API GitHub et renvoie un objet PowerShell, pas une chaîne → `$s.TrimStart(...)` échoue
-> (« PSCustomObject ne contient pas de méthode TrimStart », constaté sur PowerShell 5.1, 12/2026).
-> Il faut donc prendre le champ `content` (le fichier en base64), le décoder en UTF-8 — et c'est
-> après ce décodage que le **BOM UTF-8** (`\uFEFF`) apparaît dans la chaîne : `iex` échouerait sur
-> un « Unexpected token » à la première ligne s'il n'était pas retiré par `TrimStart([char]0xFEFF)`.
+> ⚠️ Trois pièges, tous constatés en vrai (Windows 11 / PowerShell 5.1, 10-12/2026) :
+> 1. `irm` **parse l'enveloppe JSON** de l'API GitHub et renvoie un objet PowerShell, pas une
+>    chaîne → `$s.TrimStart(...)` échoue (« PSCustomObject ne contient pas de méthode TrimStart »).
+>    Il faut prendre le champ `content` (le fichier en base64) et le décoder (`FromBase64String` + UTF-8).
+> 2. Une fois décodé, le `.ps1` commence par un **BOM UTF-8** (`\uFEFF`) que `iex` rejette
+>    (« Unexpected token » à la première ligne) → le retirer par `TrimStart([char]0xFEFF)`.
+> 3. Sans `-ErrorAction Stop`, une erreur réseau (`irm` échoue, `$c` reste `$null`) fait passer
+>    la commande **sans aucun message** : `FromBase64String($null)` → chaîne vide → `iex ""` ne fait rien.
 
 ### Android (Termux)
 
@@ -159,19 +165,19 @@ applet COSMIC est une **icône de zone de notification**, à épingler pour qu'e
 permanence.
 
 ```powershell
-$c = (irm "https://api.github.com/repos/lydstyl/llm-panel-indicator/contents/windows/install-windows.ps1?ref=main").content; iex ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($c)).TrimStart([char]0xFEFF))
+$c = (irm "https://api.github.com/repos/lydstyl/llm-panel-indicator/contents/windows/install-windows.ps1?ref=main" -ErrorAction Stop -TimeoutSec 20).content
+if (-not $c) { throw "API GitHub : champ content vide — installation NON appliquée" }
+iex ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($c)).TrimStart([char]0xFEFF))
 ```
 
-> ⚠️ Deux pièges enchaînés, tous deux constatés sur Windows 11 / PowerShell 5.1 (10-12/2026) :
-> 1. `irm` parse l'enveloppe JSON de l'API GitHub → objet PowerShell, pas une chaîne : prendre le
->    champ `content` (base64) et le décoder (`FromBase64String` + UTF-8), sinon « PSCustomObject ne
->    contient pas de méthode TrimStart ».
-> 2. Une fois décodé, le `.ps1` commence par un **BOM UTF-8** (`\uFEFF`) que `iex` (comme
->    `[scriptblock]::Create`) rejette → « Unexpected token » à la première ligne si `TrimStart`
->    ne le retire pas.
+> ⚠️ Trois pièges enchaînés, tous constatés sur Windows 11 / PowerShell 5.1 (10-12/2026) — détail
+> complet dans la section « Mise à jour » plus haut : `irm` parse l'enveloppe JSON (prendre le champ
+> `content` base64 et le décoder), le `.ps1` décodé commence par un **BOM UTF-8** que `iex` rejette
+> (`TrimStart([char]0xFEFF)`), et sans `-ErrorAction Stop` une erreur réseau passerait **sans message**.
 
-L'API GitHub est préférée à `raw.githubusercontent` quand le dépôt vient d'être modifié (le CDN de
-`raw` peut servir une version en cache pendant plusieurs minutes).
+`raw.githubusercontent` n'est plus documenté ici : son CDN peut servir une version en cache pendant
+plusieurs minutes après un push, et `irm <raw> | iex` casse de surcroît sur le BOM du `.ps1`
+(« Unexpected token » à la première ligne — mesuré).
 
 L'installeur dépose deux fichiers dans `%USERPROFILE%\llm-tray\`, place un lanceur dans le dossier
 **Démarrage** (démarrage automatique au logon, **sans droits administrateur ni tâche planifiée**),
