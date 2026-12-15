@@ -1,2 +1,4 @@
 *.tar.gz
 cbar-bin-*
+__pycache__/
+*.pyc

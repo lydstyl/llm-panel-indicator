@@ -1,4 +1,4 @@
-# fix-tray-session.ps1 — tue l'instance orpheline (session 0) et relance le tray dans la
+﻿# fix-tray-session.ps1 — tue l'instance orpheline (session 0) et relance le tray dans la
 # session interactive de l'utilisateur via une tache planifiee ponctuelle (principal = user courant).
 $ErrorActionPreference = 'SilentlyContinue'
 
