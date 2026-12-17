@@ -6,8 +6,10 @@ Panneau COSMIC : une pastille par machine, toujours visible, avec la couleur de 
     🟠 orange  une partie des slots tourne, au moins un slot encore libre (ex. Marie 1/2)
     🔴 rouge   tous les slots tournent (machine saturée)
     ⚫ gris    serveur arrêté ou PC hors ligne
-Le rendu est un SVG unique (cbar n'accepte qu'une image par ligne) : lettres G / M / L / S en
-blanc sur pastille colorée — la couleur ne dépend donc pas du thème clair/sombre.
+Le rendu est un SVG unique (cbar n'accepte qu'une image par ligne) : une pilule par machine,
+en blanc sur fond coloré selon l'occupation — la lettre G / M / L / S et, pour les machines en
+ligne, le compteur de slots « actifs/total » (ex. « M 2/3 » : deux des trois slots de Marie
+tournent). La couleur ne dépend donc pas du thème clair/sombre.
 
 Source de vérité des slots : l'API HTTP de chaque llama-server (/slots) — jamais une valeur
 écrite en dur. Un serveur relancé avec -np 2 au lieu de 1 change donc la pastille tout seul
@@ -274,25 +276,65 @@ LEVEL_DOT = {"free": "🟢", "partial": "🟠", "busy": "🔴", "off": "⚫"}
 
 
 def panel_svg(nodes):
-    """Un seul SVG (cbar n'accepte qu'une image par ligne) : les pastilles G / M / L / S."""
-    radius, gap, pad, height = 10.5, 6.0, 0.5, 22.0
-    diameter = 2 * radius + 2 * pad
-    step = diameter + gap
-    width = len(nodes) * step - gap
+    """Un seul SVG (cbar n'accepte qu'une image par ligne) : une pilule par machine.
 
-    parts = [
+    Machine en ligne : lettre + compteur de slots « actifs/total » (ex. « M 2/3 ») — le nombre
+    de slots occupés et restants se lit directement sur la pastille, sans ouvrir le popup.
+    Machine arrêtée / hors ligne : pilule grise, lettre seule.
+    """
+    height, gap = 22.0, 5.0
+    pill_h = height - 1.0                 # la pilule remplit la hauteur, rx = capsule
+    y = (height - pill_h) / 2.0
+    radius = pill_h / 2.0
+    pad, letter_w, char_w = 5.5, 9.0, 4.8  # largeur estimée : lettre font 13, caractère font 8
+
+    # champ compteur de largeur commune à toutes les pilules en ligne : les pastilles ne
+    # changent pas de taille d'un cycle à l'autre (pas de resucage quand un slot se libère).
+    infos = []
+    for node in nodes:
+        is_on = node["state"] == "online" and node["slots"] > 0
+        count = "%d/%d" % (node["active"], node["slots"]) if is_on else ""
+        infos.append((node, is_on, count))
+    field = max([len(c) for _, is_on, c in infos if is_on] or [3]) * char_w
+    w_on = pad + letter_w + 2.0 + field + pad
+    w_off = pill_h
+
+    parts = []
+    x = 0.0
+    laid = []
+    for node, is_on, count in infos:
+        w = w_on if is_on else w_off
+        laid.append((x, w, node, is_on, count))
+        x += w + gap
+    total_w = max(x - gap, height)
+
+    parts.append(
         '<svg xmlns="http://www.w3.org/2000/svg" width="%.0f" height="%.0f" '
-        'viewBox="0 0 %.0f %.0f">' % (width, height, width, height)
-    ]
-    for index, node in enumerate(nodes):
-        cx = pad + radius + index * step
+        'viewBox="0 0 %.0f %.0f">' % (total_w, height, total_w, height)
+    )
+    for x, w, node, is_on, count in laid:
         color = level_color(node_level(node))
-        parts.append('<circle cx="%.2f" cy="11" r="%.2f" fill="%s"/>' % (cx, radius, color))
         parts.append(
-            '<text x="%.2f" y="15.4" text-anchor="middle" font-family="sans-serif" '
-            'font-size="13" font-weight="700" fill="#ffffff">%s</text>'
-            % (cx, node["letter"])
+            '<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" rx="%.2f" fill="%s"/>'
+            % (x, y, w, pill_h, radius, color)
         )
+        if is_on:
+            parts.append(
+                '<text x="%.2f" y="15.4" text-anchor="middle" font-family="sans-serif" '
+                'font-size="13" font-weight="700" fill="#ffffff">%s</text>'
+                % (x + pad + letter_w / 2.0, node["letter"])
+            )
+            parts.append(
+                '<text x="%.2f" y="13.6" text-anchor="start" font-family="sans-serif" '
+                'font-size="8" font-weight="600" fill="#ffffff">%s</text>'
+                % (x + pad + letter_w + 2.0, count)
+            )
+        else:
+            parts.append(
+                '<text x="%.2f" y="15.4" text-anchor="middle" font-family="sans-serif" '
+                'font-size="13" font-weight="700" fill="#ffffff">%s</text>'
+                % (x + w / 2.0, node["letter"])
+            )
     parts.append("</svg>")
     return "".join(parts)
 

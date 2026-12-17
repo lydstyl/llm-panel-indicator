@@ -136,6 +136,22 @@ Test-Case 'HUD : rangee de 4 pastilles de 30 px = 138x36' {
     if (($chips[3].X + $chips[3].Width) -gt $size.Width) { return $false }
     return $true
 }
+Test-Case 'HUD : chaque pastille en ligne porte son compteur actifs/slots (ex. 2/3)' {
+    $letters = @($Script:Nodes | ForEach-Object { $_.Letter })
+    $colors = @('#22C55E', '#F59E0B', '#EF4444', '#6B7280')
+    # deux machines en ligne (compteurs), deux hors ligne ($null = lettre seule)
+    $counts = @('0/3', '2/3', $null, $null)
+    $chips = Get-ChipRow -Letters $letters -HexColors $colors -Counts $counts -Chip 30
+    if ($chips.Count -ne 4) { return $false }
+    if ($chips[0].Count -ne '0/3') { return $false }
+    if ($chips[1].Count -ne '2/3') { return $false }
+    if ($chips[2].Count) { return $false }
+    if ($chips[3].Count) { return $false }
+    # sans -Counts : aucune propriete Count (icone 16 px = lettres seules, comportement historique)
+    $bare = Get-ChipRow -Letters $letters -HexColors $colors -Chip 30
+    if ($bare[0].PSObject.Properties.Name -contains 'Count') { return $false }
+    return $true
+}
 Test-Case 'le texte de survol tient dans les 63 caracteres imposes par Windows' {
     $short = @()
     foreach ($s in Get-States) { $short += ($s.Letter + ' ' + $s.Level) }

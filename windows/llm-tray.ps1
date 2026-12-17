@@ -6,8 +6,9 @@
          disposées en grille 2x2 (carré : Windows réduit l'icône à 16x16 en conservant le ratio,
          donc une image large gaspille la place et rend les pastilles minuscules).
       2. HUD — petite fenêtre sans bordure, toujours au premier plan, 4 grosses lettres colorées
-         (30 px par défaut, soit ~4x la taille des pastilles d'origine), déplaçable à la souris :
-         elle mémorise sa position dans %USERPROFILE%\llm-tray\hud-pos.json.
+         (30 px par défaut, soit ~4x la taille des pastilles d'origine) avec, sous chaque lettre
+         des machines en ligne, le compteur de slots « actifs/total » (ex. « 2/3 ») ;
+         déplaçable à la souris : elle mémorise sa position dans %USERPROFILE%\llm-tray\hud-pos.json.
          Désactivable avec -NoHud.
 
         vert    aucune tâche en cours
@@ -373,12 +374,17 @@ function Get-ChipGrid {
 }
 
 # Rangée horizontale pour le HUD : chaque pastille a la largeur demandée (30 px par défaut).
+# -Counts : compteur « actifs/total » affiché SOUS la lettre (ex. « 2/3 ») ; élément $null =
+# pastille sans compteur (machine hors ligne). Sans -Counts : lettres seules (comportement
+# historique — l'icône de zone de notification 16 px n'a pas la place pour un compteur).
 function Get-ChipRow {
-    param([string[]]$Letters, [string[]]$HexColors, [int]$Chip = 30, [int]$Gap = 4, [int]$Pad = 3)
+    param([string[]]$Letters, [string[]]$HexColors, [int]$Chip = 30, [int]$Gap = 4, [int]$Pad = 3, [string[]]$Counts = $null)
 
     $out = @()
     for ($i = 0; $i -lt $Letters.Count; $i++) {
-        $out += [pscustomobject]@{
+        # ⚠️ Variable $pastille, pas $chip : PowerShell est insensible à la casse —
+        # $chip heurterait le paramètre [int]$Chip (l'écraserait, crash à l'itération suivante).
+        $pastille = [pscustomobject]@{
             Letter = [string]$Letters[$i]
             Color  = [string]$HexColors[$i]
             X      = $Pad + $i * ($Chip + $Gap)
@@ -386,6 +392,12 @@ function Get-ChipRow {
             Width  = $Chip
             Height = $Chip
         }
+        if ($null -ne $Counts) {
+            $count = $null
+            if ($i -lt $Counts.Count) { $count = [string]$Counts[$i] }
+            $pastille | Add-Member -NotePropertyName 'Count' -NotePropertyValue $count
+        }
+        $out += $pastille
     }
     return $out
 }
@@ -419,13 +431,31 @@ function Draw-Chips {
         $chipBrush.Dispose()
 
         # lettre blanche : lisible sur les 4 couleurs, en thème clair comme sombre
-        $px = [float]([math]::Floor([math]::Min($c.Width, $c.Height) * 0.68))
-        if ($px -lt 5) { $px = 5 }
-        $font = New-Object System.Drawing.Font -ArgumentList 'Segoe UI', $px, ([System.Drawing.FontStyle]::Bold), ([System.Drawing.GraphicsUnit]::Pixel)
         $textBrush = New-Object System.Drawing.SolidBrush -ArgumentList ([System.Drawing.Color]::White)
-        $Gfx.DrawString($c.Letter, $font, $textBrush, $rect, $fmt)
+        $minSide = [math]::Min($c.Width, $c.Height)
+
+        # compteur de slots (ex. « 2/3 ») sous la lettre : seulement si la pastille le porte
+        # ET qu'il y a la place (>= 20 px de petit côté) — l'icône 16 px reste lettre seule.
+        $hasCount = ($c.PSObject.Properties.Name -contains 'Count') -and $c.Count -and ($minSide -ge 20)
+        if ($hasCount) {
+            $letterPx = [math]::Floor($minSide * 0.46); if ($letterPx -lt 6) { $letterPx = 6 }
+            $countPx = [math]::Floor($minSide * 0.28); if ($countPx -lt 5) { $countPx = 5 }
+            $letterRect = New-Object System.Drawing.RectangleF -ArgumentList ([float]$c.X), ([float]$c.Y), ([float]$c.Width), ([float]($c.Height * 0.60))
+            $countRect = New-Object System.Drawing.RectangleF -ArgumentList ([float]$c.X), ([float]($c.Y + $c.Height * 0.58)), ([float]$c.Width), ([float]($c.Height * 0.42))
+            $fontLetter = New-Object System.Drawing.Font -ArgumentList 'Segoe UI', ([float]$letterPx), ([System.Drawing.FontStyle]::Bold), ([System.Drawing.GraphicsUnit]::Pixel)
+            $Gfx.DrawString([string]$c.Letter, $fontLetter, $textBrush, $letterRect, $fmt)
+            $fontLetter.Dispose()
+            $fontCount = New-Object System.Drawing.Font -ArgumentList 'Segoe UI', ([float]$countPx), ([System.Drawing.FontStyle]::Regular), ([System.Drawing.GraphicsUnit]::Pixel)
+            $Gfx.DrawString([string]$c.Count, $fontCount, $textBrush, $countRect, $fmt)
+            $fontCount.Dispose()
+        } else {
+            $px = [float]([math]::Floor($minSide * 0.68))
+            if ($px -lt 5) { $px = 5 }
+            $font = New-Object System.Drawing.Font -ArgumentList 'Segoe UI', $px, ([System.Drawing.FontStyle]::Bold), ([System.Drawing.GraphicsUnit]::Pixel)
+            $Gfx.DrawString($c.Letter, $font, $textBrush, $rect, $fmt)
+            $font.Dispose()
+        }
         $textBrush.Dispose()
-        $font.Dispose()
     }
     $fmt.Dispose()
 }
@@ -449,12 +479,12 @@ function New-StatusIcon {
 }
 
 function New-HudBitmap {
-    param([string[]]$Letters, [string[]]$HexColors, [int]$Chip = 30)
+    param([string[]]$Letters, [string[]]$HexColors, [int]$Chip = 30, [string[]]$Counts = $null)
 
     $size = Get-RowSize -Count $Letters.Count -Chip $Chip
     $bmp = New-Object System.Drawing.Bitmap -ArgumentList $size.Width, $size.Height
     $gfx = [System.Drawing.Graphics]::FromImage($bmp)
-    Draw-Chips -Gfx $gfx -Chips (Get-ChipRow -Letters $Letters -HexColors $HexColors -Chip $Chip)
+    Draw-Chips -Gfx $gfx -Chips (Get-ChipRow -Letters $Letters -HexColors $HexColors -Chip $Chip -Counts $Counts)
     $gfx.Dispose()
     return $bmp
 }
@@ -686,14 +716,17 @@ function Update-Interface {
 
         $colors = @()
         $letters = @()
+        $counts = @()
         $short = @()
         foreach ($n in $nodes) {
             $colors += $Script:LevelColor[$n.Level]
             $letters += [string]$n.Letter
             if ($n.Level -eq 'off') {
                 $short += ('{0} off' -f $n.Letter)
+                $counts += $null                      # hors ligne : lettre seule sur le bandeau
             } else {
                 $short += ('{0} {1}/{2}' -f $n.Letter, $n.Active, $n.Slots)
+                $counts += ('{0}/{1}' -f $n.Active, $n.Slots)   # compteur sous la lettre du HUD
             }
         }
 
@@ -703,7 +736,7 @@ function Update-Interface {
         if ($oldIcon) { $oldIcon.Dispose() }
 
         if ($hud) {
-            $newBmp = New-HudBitmap -Letters $letters -HexColors $colors -Chip $HudChip
+            $newBmp = New-HudBitmap -Letters $letters -HexColors $colors -Counts $counts -Chip $HudChip
             $oldBmp = $hudBox.Image
             $hudBox.Image = $newBmp
             if ($oldBmp) { $oldBmp.Dispose() }

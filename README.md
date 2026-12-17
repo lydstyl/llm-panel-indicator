@@ -4,20 +4,23 @@ Indicateur **temps réel de l'activité des LLM locaux** dans la barre système 
 et dans la **zone de notification Windows** (voir la section Windows plus bas).
 Sur Android (Termux), le même indicateur vit dans la **barre de notifications** : voir [`android/`](android/).
 
-Le panneau affiche **une pastille par machine**, toujours visible, colorée selon son état ; le popup
-(clic gauche) détaille nœud par nœud : occupation, modèle chargé, file de prompts, liens.
+Le panneau affiche **une pastille par machine**, toujours visible : colorée selon son état et, pour
+les machines en ligne, portant le compteur de slots « actifs/total » (ex. « M 2/3 » — deux des trois
+slots de Marie tournent). Le popup (clic gauche) détaille nœud par nœud : occupation, modèle chargé,
+file de prompts, liens.
 
 ```
-  ⬤ ⬤ ⬤ ⬤      pastilles G (Gabriel .224) · M (Marie .57) · L (Louis .206) · S (SkillORP .249)
+  G 0/3 · M 2/3 · L · S     pastilles G (Gabriel .224) · M (Marie .57) · L (Louis .206) · S (SkillORP .249)
 
-  🟢 vert    aucune tâche en cours — machine disponible
-  🟠 orange  une partie des slots tourne, au moins un slot encore libre (ex. Marie 1/2)
-  🔴 rouge   tous les slots tournent — machine saturée
-  ⚫ gris    serveur arrêté ou PC hors ligne
+  🟢 vert    aucune tâche en cours — machine disponible (0/3)
+  🟠 orange  une partie des slots tourne, au moins un slot encore libre (ex. Marie 2/3)
+  🔴 rouge   tous les slots tournent — machine saturée (3/3)
+  ⚫ gris    serveur arrêté ou PC hors ligne — lettre seule, sans compteur
 ```
 
 Les pastilles sont dessinées en **SVG** (un seul par ligne — cbar n'accepte qu'une image par ligne) :
-lettres blanches sur fond coloré, donc lisibles quel que soit le thème clair/sombre du panneau.
+lettres blanches et compteur de slots sur fond coloré, donc lisibles quel que soit le thème
+clair/sombre du panneau.
 
 ## Installation (un PC Pop!_OS / COSMIC)
 
@@ -192,7 +195,9 @@ rouge saturé · gris arrêté/hors ligne) :
   disponible. À 16 px, les couleurs restent distinctes mais **4 lettres n'y tiennent pas**.
 - **Bandeau (HUD)** — la version lisible : fenêtre sans bordure, toujours au premier plan, **4 grosses
   lettres** dans des carrés de 30 px (≈ 4 à 8x les pastilles d'origine), lettres blanches sur fond
-  coloré. Placée au coin bas-droit de la zone de travail (juste au-dessus de la barre des tâches).
+  coloré et, sous chaque lettre des machines en ligne, le **compteur de slots « actifs/total »**
+  (ex. « 2/3 » — même info que le panneau COSMIC). Placée au coin bas-droit de la zone de travail
+  (juste au-dessus de la barre des tâches).
   · **déplaçable** à la souris, position mémorisée dans `%USERPROFILE%\llm-tray\hud-pos.json` ;
   · **double-clic** = dashboard, **clic droit** = menu (dont « Masquer le bandeau de lettres ») ;
   · taille réglable : `-HudChip 40` (ou `-NoHud` pour la désactiver).
